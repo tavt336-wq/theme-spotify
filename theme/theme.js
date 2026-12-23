@@ -22,7 +22,7 @@
       if (!badge) {
         badge = document.createElement("div");
         badge.id = BADGE_ID;
-        badge.textContent = "🦀 THEME ACTIVES";
+        badge.textContent = "🦀 THEME ACTIVE";
         nav.appendChild(badge);
       }
       updateState(badge);
