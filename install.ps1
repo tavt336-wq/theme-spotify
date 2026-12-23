@@ -1,39 +1,43 @@
 $ErrorActionPreference = "Stop"
 
-$RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ThemeSource = Join-Path $RepoRoot "theme"
 $ThemesBase = Join-Path $env:APPDATA "spicetify\Themes"
 $TargetDir = Join-Path $ThemesBase "spotify"
+$RawBase = "https://raw.githubusercontent.com/tavt336-wq/theme-spotify/main/theme"
+$files = @("color.ini", "user.css", "theme.js")
 
 Write-Host "=========================================" -ForegroundColor DarkYellow
 Write-Host "         Spotify Theme Installer         " -ForegroundColor DarkYellow
 Write-Host "=========================================" -ForegroundColor DarkYellow
 
-if (-not (Test-Path $ThemeSource)) {
-    Write-Host "Error: 'theme' folder not found next to install.ps1." -ForegroundColor Red
-    exit 1
-}
-
 New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 Set-Location -Path $TargetDir
 Write-Host "Target folder: $TargetDir" -ForegroundColor Cyan
 
-$files = @("color.ini", "user.css", "theme.js")
+$LocalRoot = if ($MyInvocation.MyCommand.Path) { Split-Path -Parent $MyInvocation.MyCommand.Path } else { $null }
+$LocalTheme = if ($LocalRoot) { Join-Path $LocalRoot "theme" } else { $null }
 $copied = 0
 
 foreach ($file in $files) {
-    $src = Join-Path $ThemeSource $file
-    if (Test-Path $src) {
-        Copy-Item -Path $src -Destination (Join-Path $TargetDir $file) -Force
-        Write-Host "Copied: $file" -ForegroundColor Gray
+    $dest = Join-Path $TargetDir $file
+    $localSrc = if ($LocalTheme) { Join-Path $LocalTheme $file } else { $null }
+
+    if ($localSrc -and (Test-Path $localSrc)) {
+        Copy-Item -Path $localSrc -Destination $dest -Force
+        Write-Host "Copied locally: $file" -ForegroundColor Gray
         $copied++
     } else {
-        Write-Host "Missing file: $src" -ForegroundColor Yellow
+        try {
+            Invoke-WebRequest -Uri "$RawBase/$file" -OutFile $dest -UseBasicParsing
+            Write-Host "Downloaded: $file" -ForegroundColor Gray
+            $copied++
+        } catch {
+            Write-Host "Failed to get: $file" -ForegroundColor Red
+        }
     }
 }
 
 Write-Host ""
-Write-Host "Copied $copied file(s) into $TargetDir" -ForegroundColor Green
+Write-Host "Installed $copied file(s) into $TargetDir" -ForegroundColor Green
 
 if (Get-Command spicetify -ErrorAction SilentlyContinue) {
     Write-Host "Configuring Spicetify for Spotify..." -ForegroundColor Cyan
@@ -54,5 +58,5 @@ if (Get-Command spicetify -ErrorAction SilentlyContinue) {
     Write-Host "Spicetify CLI not found in PATH." -ForegroundColor Red
     Write-Host "Install it in PowerShell with:" -ForegroundColor Yellow
     Write-Host "iwr -useb https://raw.githubusercontent.com/spicetify/cli/main/install.ps1 | iex" -ForegroundColor White
-    Write-Host "Then run install.cmd again." -ForegroundColor Yellow
+    Write-Host "Then run this installer again." -ForegroundColor Yellow
 }
